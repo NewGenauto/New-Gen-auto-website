@@ -136,6 +136,7 @@
   }
   .field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid var(--brand-tint); border-color: var(--brand); }
   .search-row .btn { height: 47px; padding: 0 28px; }
+  .field .invalid { border-color: #dc2626; background: #fef2f2; }
 
   /* ---------- Offer strip ---------- */
   .offers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
@@ -338,7 +339,7 @@
       </div>
       <div class="field">
         <label for="time">Time</label>
-        <input id="time" type="time">
+        <select id="time"></select>
       </div>
       <button class="btn btn-primary" onclick="searchCars()">Search Cars</button>
     </div>
@@ -434,7 +435,7 @@
       </div>
       <div class="two">
         <div class="field"><label for="date2">Date</label><input id="date2" type="date"></div>
-        <div class="field"><label for="time2">Time</label><input id="time2" type="time"></div>
+        <div class="field"><label for="time2">Time</label><select id="time2"></select></div>
       </div>
       <div class="field"><label for="message">Pickup details</label><textarea id="message" rows="3" placeholder="Pickup address, flight number, number of days..."></textarea></div>
       <button class="btn btn-wa" style="width:100%;" id="submitBtn" onclick="sendToWhatsApp()" disabled>Send Booking on WhatsApp</button>
@@ -589,9 +590,13 @@
   }
 
   function searchCars() {
+    clearInvalid();
     const date = document.getElementById("date").value;
     const time = document.getElementById("time").value;
-    if (!date || !time) { alert("Please choose a date and time first."); return; }
+    const missing = [];
+    if (!date) missing.push(["date", "the date"]);
+    if (!time) missing.push(["time", "the time"]);
+    if (missing.length) { showMissing(missing); return; }
     searched = true;
     document.getElementById("date2").value = date;
     document.getElementById("time2").value = time;
@@ -599,7 +604,7 @@
     if (area) document.getElementById("message").value = "Pickup: " + area;
     const service = document.querySelector("#serviceTabs .active").dataset.service;
     pickService(service);
-    document.getElementById("carsSub").textContent = `Showing cars for ${service} on ${date} at ${time}.`;
+    document.getElementById("carsSub").textContent = `Showing cars for ${service} on ${date} at ${timeText(time)}.`;
     document.getElementById("cars").scrollIntoView({ behavior: "smooth" });
   }
 
@@ -619,15 +624,23 @@
     const f = id => document.getElementById(id).value.trim();
     const name = f("name"), phone = f("phone"), date = f("date2"), time = f("time2"),
           service = f("service"), message = f("message");
-    if (!name || !phone || !date || !time || !message) { alert("Please fill all booking details."); return; }
-    if (!selectedVehicle) { alert("Please choose a car first."); return; }
+    clearInvalid();
+    if (!selectedVehicle) { alert("Please choose a car first (tap Book on a car above)."); document.getElementById("cars").scrollIntoView({ behavior: "smooth" }); return; }
+    const missing = [];
+    if (!name) missing.push(["name", "your name"]);
+    if (!phone) missing.push(["phone", "your phone number"]);
+    if (!date) missing.push(["date2", "the date"]);
+    if (!time) missing.push(["time2", "the time"]);
+    if (!message) missing.push(["message", "the pickup details"]);
+    if (missing.length) { showMissing(missing); return; }
+    const timeLabel = timeText(time);
 
     const text = [
       "Booking Request:",
       "Name: " + name,
       "Phone: " + phone,
       "Date: " + date,
-      "Time: " + time,
+      "Time: " + timeLabel,
       "Service: " + service,
       "Vehicle: " + selectedVehicle,
       "Details: " + message
@@ -638,6 +651,36 @@
     t.style.display = "block";
     setTimeout(() => t.style.display = "none", 3000);
   }
+
+  // ---- Time dropdowns (work the same in every browser) ----
+  function timeText(v) {
+    const [h, m] = v.split(":").map(Number);
+    return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+  }
+  ["time", "time2"].forEach(id => {
+    let html = `<option value="">Select time</option>`;
+    for (let h = 0; h < 24; h++) for (const m of [0, 30]) {
+      const v = `${String(h).padStart(2, "0")}:${m ? "30" : "00"}`;
+      html += `<option value="${v}">${timeText(v)}</option>`;
+    }
+    document.getElementById(id).innerHTML = html;
+  });
+
+  // ---- Show exactly which fields are missing ----
+  function clearInvalid() {
+    document.querySelectorAll(".invalid").forEach(el => el.classList.remove("invalid"));
+  }
+  function showMissing(list) {
+    list.forEach(([id]) => document.getElementById(id).classList.add("invalid"));
+    const first = document.getElementById(list[0][0]);
+    first.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => first.focus(), 300);
+    alert("Please add " + list.map(x => x[1]).join(", ").replace(/, ([^,]*)$/, " and $1") + ".");
+  }
+  ["date", "time", "date2", "time2", "name", "phone", "message"].forEach(id =>
+    document.getElementById(id).addEventListener("input", e => e.target.classList.remove("invalid")));
+  ["time", "time2"].forEach(id =>
+    document.getElementById(id).addEventListener("change", e => e.target.classList.remove("invalid")));
 
   // ---- Wire up ----
   document.querySelectorAll("#serviceTabs .search-tab").forEach(b =>
