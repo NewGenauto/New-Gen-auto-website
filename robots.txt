@@ -1,0 +1,6 @@
+# New Gen Auto (Pvt) Ltd
+User-agent: *
+Allow: /
+Disallow: /admin/
+
+Sitemap: https://newgenautolk.com/sitemap.xml
